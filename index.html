@@ -101,6 +101,14 @@ button:focus-visible,.num:focus-visible,input[type=checkbox]:focus-visible{outli
 @media (prefers-reduced-motion:no-preference){.tab,.step,.chip,.save{transition:background-color .15s,border-color .15s}}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btns label.chip{display:inline-flex;align-items:center}
+.rules{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.9rem}
+.rules summary,.more summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.rules ul{margin:8px 0 2px;padding-left:18px;display:grid;gap:4px;color:var(--fg)}
+.more{font-size:.84rem}
+.more summary{font-size:.82rem}
+.more dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:6px 0 0}
+.more dt{color:var(--muted)}
+.more dd{margin:0;min-width:0}
 </style>
 </head>
 <body>
@@ -115,11 +123,24 @@ button:focus-visible,.num:focus-visible,input[type=checkbox]:focus-visible{outli
 
   <h2 class="focus" id="focus"></h2>
 
+  <details class="rules" id="rules">
+    <summary>So trainierst du</summary>
+    <ul>
+      <li>Höchstens 3 Sätze, bei wenig Zeit 2.</li>
+      <li>Etwa 2 Wiederholungen übrig lassen, nicht bis zum Muskelversagen.</li>
+      <li>Tempo 3/0/1: 3 s ablassen, unten ohne Pause, zügig hoch.</li>
+      <li>Halteübungen beenden, solange die Technik sauber ist.</li>
+      <li>Schaffst du in allen Sätzen sauber die obere Zahl oder mehr, nimm beim nächsten Mal die schwerere Variante. Schaffst du die untere nicht, die leichtere.</li>
+      <li>Rudern und Dips an Möbeln nur an Tischen und Kanten, die sicher stehen und dein Gewicht tragen.</li>
+    </ul>
+  </details>
+
   <div class="timer" id="timer">
     <span class="t" id="tval">0:00</span>
     <button class="chip" data-sec="60">60 s Pause</button>
     <button class="chip" data-sec="90">90 s</button>
     <button class="chip" data-sec="120">120 s</button>
+    <button class="chip" data-sec="180">180 s</button>
     <button class="chip" id="tstop" hidden>Stopp</button>
   </div>
 
@@ -152,46 +173,52 @@ button:focus-visible,.num:focus-visible,input[type=checkbox]:focus-visible{outli
 </div>
 
 <script>
+// Plan: [Name, "Sätze × Wdh./Zeit", r=Wiederholungen | s=Sekunden, {p:Pause, up:schwerer, dn:leichter, ns:ohne Stange}]
+// Werte werden nach Position gespeichert (A-0, A-1 …): Reihenfolge nicht ändern, neue Übungen nur ans Ende.
 const W = {
   A:{short:"Handstand & Drücken", ex:[
-    ["Handstand (Wand oder frei)","5 × 20–30","s"],
-    ["Halber Handstand in halben Liegestütz (push & walk)","3 × 5","r"],
-    ["Pike Liegestütze","4 × 6–10","r"],
-    ["Klimmzüge","4 × max-2","r"],
-    ["Pistol Squats","3 × 5 pro Bein","r"],
-    ["Hollow Hold","3 × 20–40","s"],
-    ["Side Planks","2 × 30–45 pro Seite","s"]],
+    ["Handstand (Wand oder frei)","3 × 20–30","s",{p:"2 min",up:"weg von der Wand, frei halten",dn:"Bauch zur Wand"}],
+    ["Halber Handstand in halben Liegestütz (push & walk)","3 × 6–10","r",{p:"2–3 min",up:"steiler stellen, tiefer absenken",dn:"flacher, weniger tief"}],
+    ["Pike Liegestütze","3 × 6–12","r",{p:"2–3 min",up:"Füße erhöht",dn:"Füße am Boden, Hüfte weniger hoch"}],
+    ["Klimmzüge","3 × 6–12","r",{p:"2–3 min",up:"oben 2 s halten oder Archer",dn:"nur langsam ablassen",ns:"Rudern mit Handtuch an der Tür"}],
+    ["Pistol Squats","3 × 6–12 pro Bein","r",{p:"2–3 min",up:"von einer Erhöhung, ganz tief",dn:"auf eine Bank absetzen"}],
+    ["Hollow Hold","3 × 20–40","s",{p:"1 min",up:"Arme über Kopf",dn:"Knie anziehen"}],
+    ["Side Planks","2 × 30–45 pro Seite","s",{p:"1 min",up:"oberes Bein abheben",dn:"auf dem Knie"}],
+    ["Rudern unterm Tisch","3 × 8–12","r",{p:"2 min",up:"Füße erhöht oder einarmig",dn:"Füße näher, Körper steiler"}]],
     st:[["Handgelenke vor/zurück",""],["Brust an der Wand","pro Seite"],["Trizeps über Kopf","pro Seite"],["Hüftbeuger im Ausfallschritt","pro Seite"],["Kindhaltung",""]]},
   B:{short:"Ziehen & Stange", ex:[
-    ["Crow","4 × 15–30","s"],
-    ["Klimmzüge","5 × max-2","r"],
-    ["Dips","4 × 8–12","r"],
-    ["Bar Hang einarmig","3 × 10–30 pro Arm","s"],
-    ["Klappmesser an der Stange","3 × 6–10","r"],
-    ["L-Hold an der Stange","4 × 10–20","s"],
-    ["Glute Bridge einbeinig","3 × 10 pro Bein","r"]],
+    ["Crow","3 × 15–30","s",{p:"2 min",up:"Arme strecken (Crane)",dn:"Füße auf einem Block"}],
+    ["Klimmzüge","3 × 6–12","r",{p:"2–3 min",up:"oben 2 s halten oder Archer",dn:"nur langsam ablassen",ns:"Rudern unterm Tisch"}],
+    ["Dips","3 × 10–12","r",{p:"2 min",up:"unten 2 s halten, tiefer",dn:"nur langsam ablassen",ns:"Dips an fester Stuhl- oder Bankkante"}],
+    ["Bar Hang einarmig","3 × 10–30 pro Arm","s",{p:"1–2 min",up:"länger, ruhiger hängen",dn:"zweite Hand mit 2 Fingern",ns:"Rudern unterm Tisch, oben halten"}],
+    ["Klappmesser an der Stange","3 × 6–12","r",{p:"1–2 min",up:"Füße bis an die Stange",dn:"Knie anziehen",ns:"Klappmesser am Boden"}],
+    ["L-Hold an der Stange","3 × 10–20","s",{p:"1–2 min",up:"Beine höher",dn:"ein Bein gebeugt",ns:"L-Hold im Stütz am Boden oder zwischen zwei Stühlen"}],
+    ["Glute Bridge einbeinig","3 × 10–12 pro Bein","r",{p:"1–2 min",up:"Fuß erhöht, oben 2 s halten",dn:"beidbeinig"}],
+    ["Y-Heben am Boden","2 × 10–12","r",{p:"1 min",up:"oben 2 s halten",dn:"Arme gebeugt (W-Form)"}]],
     st:[["Lat am Türrahmen oder an der Stange","pro Seite"],["Unterarmbeuger",""],["Kobra",""],["Brustdehnung",""],["Liegende Taube","pro Seite"]]},
   C:{short:"Beine & Rücken", ex:[
-    ["Kopfstand","4 × 30–60","s"],
-    ["Pistol Squats","4 × 5–8 pro Bein","r"],
-    ["Lunge Slides","3 × 8–10 pro Bein","r"],
-    ["Liegestütze","4 × max-2","r"],
-    ["Klimmzüge (3 s runter)","3 × 4–6","r"],
-    ["Squats","2 × 20–25","r"],
-    ["Leg Lifts in Kerze","3 × 8–12","r"],
-    ["Superman","3 × 20–30","s"]],
+    ["Kopfstand","3 × 30–60","s",{p:"1–2 min",up:"Beine langsam gestreckt heben",dn:"Knie gebeugt halten"}],
+    ["Pistol Squats","3 × 6–12 pro Bein","r",{p:"2–3 min",up:"von einer Erhöhung, ganz tief",dn:"auf eine Bank absetzen"}],
+    ["Lunge Slides","3 × 10–12 pro Bein","r",{p:"1–2 min",up:"unten 2 s halten",dn:"kürzerer Weg"}],
+    ["Liegestütze","3 × 10–12","r",{p:"1–2 min",up:"Füße erhöht oder Archer",dn:"Hände erhöht"}],
+    ["Klimmzüge (3 s runter)","3 × 6–12","r",{p:"2–3 min",up:"oben 2 s halten oder Archer",dn:"nur langsam ablassen",ns:"Rudern unterm Tisch"}],
+    ["Squats","2 × 15–20","r",{p:"1 min",up:"Sprung-Squats",dn:"normale Squats ohne Pause",start:"Pausen-Squats (2 s unten)"}],
+    ["Leg Lifts in Kerze","3 × 10–12","r",{p:"1 min",up:"langsamer absenken",dn:"Knie gebeugt"}],
+    ["Superman","3 × 20–30","s",{p:"1 min",up:"Arme lang nach vorn",dn:"Arme neben dem Körper"}],
+    ["Beinbeuger auf Socken","3 × 8–12","r",{p:"2 min",up:"einbeinig oder Nordic Curls",dn:"nur langsam nach vorn rutschen",ns:"geht auf glattem Boden oder mit Handtuch"}]],
     st:[["Quadrizeps im Stehen","pro Seite"],["Vorbeuge im Sitzen",""],["Waden an der Wand","pro Seite"],["Tiefe Hocke halten",""],["Nacken zur Seite neigen","pro Seite"]]},
   D:{short:"Rumpf & Kontrolle", ex:[
-    ["Handstand (Wand oder frei)","4 × 20–30","s"],
-    ["Liegestütz mit Knie an Ellenbogen","3 × 8–12","r"],
-    ["Klimmzüge","4 × max-2","r"],
-    ["Liegestütz Pike Slides","3 × 6–10","r"],
-    ["L-Slides / L-Hold im Stütz","4 × 10–20","s"],
-    ["Klappmesser am Boden","3 × 10–15","r"],
-    ["Schweizer","3 × 8–12","r"],
-    ["Raupe Hold","3 × 20–30","s"],
-    ["Plank Hold","2 × 45–60","s"],
-    ["Glute Bridge beidbeinig","2 × 15–20","r"]],
+    ["Handstand (Wand oder frei)","3 × 20–30","s",{p:"2 min",up:"weg von der Wand, frei halten",dn:"Bauch zur Wand"}],
+    ["Liegestütz mit Knie an Ellenbogen","3 × 10–12","r",{p:"1–2 min",up:"Füße erhöht",dn:"Hände erhöht"}],
+    ["Klimmzüge","3 × 6–12","r",{p:"2–3 min",up:"oben 2 s halten oder Archer",dn:"nur langsam ablassen",ns:"Rudern unterm Tisch"}],
+    ["Liegestütz Pike Slides","3 × 6–12","r",{p:"2 min",up:"weiter nach vorn",dn:"kürzerer Weg"}],
+    ["L-Slides / L-Hold im Stütz","3 × 10–20","s",{p:"1–2 min",up:"Beine höher",dn:"ein Bein gebeugt"}],
+    ["Klappmesser am Boden","3 × 10–12","r",{p:"1 min",up:"Arme und Beine lang",dn:"Knie anziehen"}],
+    ["Schweizer","3 × 6–12","r",{p:"2–3 min",up:"langsamer, längerer Hebel",dn:"kürzerer Weg"}],
+    ["Raupe Hold","3 × 20–30","s",{p:"1 min",up:"weiter nach vorn",dn:"kürzer"}],
+    ["Plank Hold","2 × 45–60","s",{p:"1 min",up:"ein Bein abheben",dn:"auf den Knien"}],
+    ["Glute Bridge beidbeinig","2 × 10–12, oben 2 s halten","r",{p:"1 min",up:"einbeinig",dn:"ohne Halten"}],
+    ["Wadenheben einbeinig","2 × 12–15 pro Bein","r",{p:"1 min",up:"an einer Stufe, ganz tief",dn:"beidbeinig"}]],
     st:[["Pancake im Grätschsitz",""],["Schmetterling",""],["Drehsitz","pro Seite"],["Schulter quer vor der Brust","pro Seite"],["Handgelenke",""]]}
 };
 const ORDER=["A","B","C","D"];
@@ -237,7 +264,8 @@ function renderList(){
   const w=cur, d=draft[w]||{};
   $("#focus").textContent="Workout "+w+" · "+W[w].short;
   const L=$("#list"); L.innerHTML="";
-  W[w].ex.forEach(([name,target,u],i)=>{
+  W[w].ex.forEach(([name,target,u,info],i)=>{
+    info=info||{};
     const k=key(w,i), last=lastFor(w,i), n=nSets(target);
     const unit=u==="s"?"s":"Wdh.";
     const el=document.createElement("div");
@@ -245,9 +273,16 @@ function renderList(){
     el.innerHTML=`<div class="name"></div>
       <div class="meta"><span class="tag ${u==="s"?"s":""}">${u==="s"?"Sekunden":"Wdh."}</span><span class="target"></span></div>
       <div class="sets"></div>
+      <details class="more"><summary></summary><dl></dl></details>
       <div class="row"><div class="last"></div></div>`;
     el.querySelector(".name").textContent=name;
-    el.querySelector(".target").textContent=u==="s"?target.replace(/( pro |$)/,s=>" s"+s):target;
+    el.querySelector(".target").textContent=(u==="s"?target.replace(/( pro |,|$)/,s=>" s"+s):target)+(info.p?" · Pause "+info.p:"");
+    const dl=el.querySelector("dl"), rows=[["Start",info.start],["Schwerer",info.up],["Leichter",info.dn],["Ohne Stange",info.ns]].filter(r=>r[1]);
+    if(u==="r") rows.unshift(["Tempo","3 s ab, zügig hoch"]);
+    if(rows.length){
+      el.querySelector(".more summary").textContent=info.ns?"Varianten · ohne Stange":"Varianten";
+      rows.forEach(([a,b])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=a;dd.textContent=b;dl.append(dt,dd)});
+    } else el.querySelector(".more").remove();
     el.querySelector(".last").innerHTML=last?`Letztes Mal: <b>${fmtSets(last)} ${unit}</b>`:"Noch kein Eintrag";
     const box=el.querySelector(".sets"), inputs=[];
     const cur_=()=>((draft[w]=draft[w]||{})[k]=draft[w][k]||Array(n).fill(null));
@@ -308,7 +343,8 @@ function renderHist(){
 function renderAll(){renderTabs();renderList();renderHist()}
 
 $("#save").onclick=async()=>{
-  const w=cur, v={...(draft[w]||{})};
+  const w=cur, v={};
+  W[w].ex.forEach(([,target],i)=>{const k=key(w,i),a=draft[w]?.[k];if(Array.isArray(a)){const b=a.slice(0,nSets(target));if(b.some(x=>x!=null))v[k]=b}});
   if(!Object.keys(v).length){status("Trag zuerst bei mindestens einer Übung eine Zahl ein.",true);return}
   const s={id:"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),w,ts:Date.now(),v};
   $("#save").disabled=true;
@@ -324,7 +360,7 @@ $("#save").onclick=async()=>{
 };
 /* Export als CSV (Semikolon, für deutsches Excel) */
 function buildCSV(){
-  const maxSets=Math.max(...ORDER.flatMap(w=>W[w].ex.map(e=>nSets(e[1]))));
+  const maxSets=Math.max(...ORDER.flatMap(w=>W[w].ex.map(e=>nSets(e[1]))),...sessions.flatMap(s=>Object.values(s.v||{}).map(v=>(asArr(v)||[]).length)));
   const head=["Datum","Workout","Übung","Einheit"];for(let j=1;j<=maxSets;j++)head.push("Satz "+j);head.push("Summe");
   const q=x=>{x=String(x??"");return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
   const rows=[head];
